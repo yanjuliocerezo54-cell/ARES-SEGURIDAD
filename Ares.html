@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Diario de Ganancias</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+
+<style>
+body{
+    background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+    color: white;
+}
+.container{
+    margin-top: 50px;
+}
+.card{
+    background: rgba(255,255,255,0.05);
+    border-radius: 15px;
+    backdrop-filter: blur(10px);
+}
+.btn-custom{
+    background: #00c6ff;
+}
+.btn-custom:hover{
+    background: #0072ff;
+}
+h2, h4{
+    text-shadow: 0 0 10px #00c6ff;
+}
+</style>
+</head>
+
+<body>
+
+<!-- LOGIN -->
+<div id="login" class="container text-center">
+    <div class="card p-4">
+        <h2>🔐 ARES SEGURIDAD</h2>
+        <input type="password" id="password" class="form-control my-3" placeholder="Contraseña">
+        <button class="btn btn-custom" onclick="checkPassword()">Entrar</button>
+    </div>
+</div>
+
+<!-- APP -->
+<div id="app" class="container" style="display:none;">
+    <div class="card p-4">
+        <h2>💼 Diario de Ganancias</h2>
+
+        <div class="row g-2">
+            <div class="col-md-2">
+                <input type="date" id="fecha" class="form-control">
+            </div>
+
+            <!-- INICIO -->
+            <div class="col-md-1">
+                <input type="number" id="inicioHora" class="form-control" placeholder="Hora">
+            </div>
+            <div class="col-md-1">
+                <select id="inicioAmPm" class="form-control">
+                    <option>AM</option>
+                    <option>PM</option>
+                </select>
+            </div>
+
+            <!-- FIN -->
+            <div class="col-md-1">
+                <input type="number" id="finHora" class="form-control" placeholder="Hora">
+            </div>
+            <div class="col-md-1">
+                <select id="finAmPm" class="form-control">
+                    <option>AM</option>
+                    <option>PM</option>
+                </select>
+            </div>
+
+            <div class="col-md-2">
+                <select id="pago" class="form-control">
+                    <option value="12">12 Bs</option>
+                    <option value="15">15 Bs</option>
+                </select>
+            </div>
+
+            <!-- NUEVO: LUGAR MANUAL -->
+            <div class="col-md-2">
+                <input type="text" id="lugar" class="form-control" placeholder="Lugar (ej: BLUBAR)">
+            </div>
+
+            <div class="col-md-2">
+                <button class="btn btn-custom w-100" onclick="guardar()">Guardar</button>
+            </div>
+        </div>
+
+        <hr>
+
+        <h4>📊 Historial</h4>
+        <table class="table table-dark table-striped">
+            <thead>
+                <tr>
+                    <th>Fecha</th>
+                    <th>Inicio</th>
+                    <th>Fin</th>
+                    <th>Horas</th>
+                    <th>Pago</th>
+                    <th>Lugar</th>
+                    <th>Ganancia</th>
+                    <th>Acción</th>
+                </tr>
+            </thead>
+            <tbody id="tabla"></tbody>
+        </table>
+
+        <h4>💰 Total del mes: <span id="totalMes">0 Bs</span></h4>
+
+        <button class="btn btn-danger mt-3" onclick="borrarTodo()">🗑️ Borrar todo</button>
+    </div>
+</div>
+
+<script>
+const clave = "1234";
+
+// LOGIN
+function checkPassword(){
+    let pass = document.getElementById("password").value;
+    if(pass === clave){
+        document.getElementById("login").style.display = "none";
+        document.getElementById("app").style.display = "block";
+        mostrarDatos();
+    } else {
+        alert("Contraseña incorrecta");
+    }
+}
+
+// CONVERTIR A 24H
+function convertir24(hora, ampm){
+    hora = Number(hora);
+
+    if(ampm === "PM" && hora !== 12){
+        hora += 12;
+    }
+    if(ampm === "AM" && hora === 12){
+        hora = 0;
+    }
+    return hora;
+}
+
+// GUARDAR
+function guardar(){
+    let fecha = document.getElementById("fecha").value;
+
+    let hInicio = document.getElementById("inicioHora").value;
+    let amInicio = document.getElementById("inicioAmPm").value;
+
+    let hFin = document.getElementById("finHora").value;
+    let amFin = document.getElementById("finAmPm").value;
+
+    let pago = document.getElementById("pago").value;
+    let lugar = document.getElementById("lugar").value;
+
+    if(!fecha || !hInicio || !hFin || !lugar){
+        alert("Completa todos los campos");
+        return;
+    }
+
+    let inicio = convertir24(hInicio, amInicio);
+    let fin = convertir24(hFin, amFin);
+
+    let horas;
+    if(fin < inicio){
+        horas = (24 - inicio) + fin;
+    } else {
+        horas = fin - inicio;
+    }
+
+    let ganancia = horas * pago;
+
+    let datos = JSON.parse(localStorage.getItem("trabajo")) || [];
+
+    datos.push({
+        fecha,
+        inicio: hInicio + " " + amInicio,
+        fin: hFin + " " + amFin,
+        horas,
+        pago,
+        lugar,
+        ganancia
+    });
+
+    localStorage.setItem("trabajo", JSON.stringify(datos));
+
+    mostrarDatos();
+}
+
+// MOSTRAR
+function mostrarDatos(){
+    let datos = JSON.parse(localStorage.getItem("trabajo")) || [];
+    let tabla = document.getElementById("tabla");
+    let totalMes = 0;
+
+    let hoy = new Date();
+    let mesActual = hoy.getMonth();
+    let añoActual = hoy.getFullYear();
+
+    tabla.innerHTML = "";
+
+    datos.forEach((d, index) => {
+        let fechaObj = new Date(d.fecha);
+
+        if(fechaObj.getMonth() === mesActual && fechaObj.getFullYear() === añoActual){
+            totalMes += Number(d.ganancia);
+        }
+
+        tabla.innerHTML += `
+            <tr>
+                <td>${d.fecha}</td>
+                <td>${d.inicio}</td>
+                <td>${d.fin}</td>
+                <td>${d.horas}</td>
+                <td>${d.pago} Bs</td>
+                <td>${d.lugar}</td>
+                <td>${d.ganancia} Bs</td>
+                <td><button class="btn btn-danger btn-sm" onclick="eliminar(${index})">X</button></td>
+            </tr>
+        `;
+    });
+
+    document.getElementById("totalMes").innerText = totalMes + " Bs";
+}
+
+// ELIMINAR
+function eliminar(index){
+    let datos = JSON.parse(localStorage.getItem("trabajo")) || [];
+    datos.splice(index, 1);
+    localStorage.setItem("trabajo", JSON.stringify(datos));
+    mostrarDatos();
+}
+
+// BORRAR TODO
+function borrarTodo(){
+    if(confirm("¿Seguro que quieres borrar todo?")){
+        localStorage.removeItem("trabajo");
+        mostrarDatos();
+    }
+}
+</script>
+
+</body>
+</html>
